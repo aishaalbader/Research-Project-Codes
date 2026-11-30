@@ -3,8 +3,6 @@
 import numpy as np
 import matplotlib.pyplot as plt
 
-import warnings 
-warnings.filterwarnings('ignore')
 
 # 2. DIURNAL TIMELINE & METEOROLOGICAL DATA SIMULATION
 
