@@ -55,7 +55,7 @@ ax2.legend(loc='upper right', fontsize=8.5, frameon=True)
 # Editorial Titles and Metadata
 fig.suptitle("High Atmospheric Humidity Suppresses PDRC Sub-Ambient Cooling Drop ($Delta T$)", fontsize=13, fontweight='bold')
 plt.figtext(0.5, 0.91, "Simulated 24-hour diurnal roof surface vs. ambient temperatures for Riyadh (Dry) and Dammam (Humid)", ha='center', fontsize=9.5, color='#555555')
-plt.figtext(0.01, 0.01, "Source: PDRC Thermal Simulation Model (Literature baseline: Papers #12 & #18)", fontsize=8, style='italic', color='#888888')
+plt.figtext(0.01, 0.01, "Source: PDRC Thermal Simulation Model (Literature baseline: Papers 12 & 18)", fontsize=8, style='italic', color='#888888')
 
 plt.tight_layout(rect=[0, 0.03, 1, 0.90])
 
