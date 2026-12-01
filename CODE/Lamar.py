@@ -451,7 +451,7 @@ def display_savings_report(results):
     print("=" * 68)
 
     print(
-        "PDRC ENERGY AND FINANCIAL SAVINGS - TABLE 2"
+        "PDRC ENERGY AND FINANCIAL SAVINGS "
     )
 
     print("=" * 68)
