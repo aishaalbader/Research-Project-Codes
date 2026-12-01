@@ -8,124 +8,94 @@
 # 1. INPUT VALIDATION
 # ============================================================
 
-def validate_positive(value, name):
+def validate_positive(
+    value,
+    name
+):
     """
-    Make sure a value is positive.
+    Ensure that a value is greater than zero.
     """
 
     if value <= 0:
+
         raise ValueError(
             f"{name} must be greater than zero."
         )
 
 
-def validate_non_negative(value, name):
+def validate_non_negative(
+    value,
+    name
+):
     """
-    Make sure a value is zero or positive.
+    Ensure that a value is zero or positive.
     """
 
     if value < 0:
+
         raise ValueError(
             f"{name} cannot be negative."
         )
 
 
 # ============================================================
-# 2. HVAC EFFICIENCY CONVERSION
+# 2. SEER TO COP CONVERSION
 # ============================================================
 
-def seer_to_cop(seer):
+def seer_to_cop(
+    seer
+):
     """
-    Convert SEER approximately to COP.
+    Approximate conversion from SEER to COP.
 
     COP ≈ SEER / 3.412
 
-    This is used only when COP is not directly available.
+    Direct COP values should be used when available.
     """
 
-    validate_positive(seer, "SEER")
+    validate_positive(
+        seer,
+        "SEER"
+    )
 
-    return seer / 3.412
+    return (
+        seer / 3.412
+    )
 
 
 # ============================================================
-# 3. SAUDI ELECTRICITY TARIFF - 2027
-# ============================================================
-
-def get_saudi_tariff_2027(
-    building_type,
-    monthly_consumption_kwh=None
-):
-    """
-    Return an approximate Saudi electricity consumption tariff
-    for calculations starting in 2027.
-
-    Returned value:
-        SAR per kWh
-
-    Fixed monthly breaker charges are not included because
-    PDRC energy savings do not normally change breaker capacity.
-    """
-
-    building_type = building_type.lower().strip()
-
-    if building_type == "residential":
-
-        if monthly_consumption_kwh is None:
-            raise ValueError(
-                "Monthly consumption is required "
-                "for residential tariff selection."
-            )
-
-        if monthly_consumption_kwh <= 6000:
-            return 0.21
-
-        return 0.33
-
-
-    elif building_type == "commercial":
-
-        if monthly_consumption_kwh is None:
-            raise ValueError(
-                "Monthly consumption is required "
-                "for commercial tariff selection."
-            )
-
-        if monthly_consumption_kwh <= 6000:
-            return 0.25
-
-        return 0.35
-
-
-    elif building_type == "industrial":
-
-        return 0.23
-
-
-    else:
-        raise ValueError(
-            "Unsupported building type. "
-            "Use Residential, Commercial, or Industrial."
-        )
-
-
-# ============================================================
-# 4. REDUCED ROOF HEAT GAIN
+# 3. REDUCED ROOF HEAT GAIN
 # ============================================================
 
 def calculate_saved_heat_rate(
+
     roof_area_m2,
-    roof_temperature_reduction_c,
+
+    roof_surface_temperature_reduction_c,
+
     roof_u_value_w_m2k
 ):
     """
-    Calculate the reduction in heat transfer through the roof.
+    Estimate the reduction in heat transfer
+    through the building roof.
 
     Formula:
-        Q_saved = U * A * DeltaT
+
+        Q_saved = U * A * Delta_T_roof
+
+    IMPORTANT:
+
+        Delta_T_roof must represent:
+
+        Conventional roof surface temperature
+        minus
+        PDRC roof surface temperature
+
+    It is NOT automatically equal to the
+    sub-ambient Delta T calculated by thermal_engine.py.
 
     Returns:
-        Saved heat-transfer rate in watts (W)
+        Reduced heat-transfer rate in watts (W).
     """
 
     validate_positive(
@@ -133,40 +103,52 @@ def calculate_saved_heat_rate(
         "Roof area"
     )
 
+
     validate_non_negative(
-        roof_temperature_reduction_c,
-        "Roof temperature reduction"
+        roof_surface_temperature_reduction_c,
+        "Roof surface temperature reduction"
     )
+
 
     validate_positive(
         roof_u_value_w_m2k,
         "Roof U-value"
     )
 
+
     saved_heat_rate_w = (
+
         roof_u_value_w_m2k
+
         * roof_area_m2
-        * roof_temperature_reduction_c
+
+        * roof_surface_temperature_reduction_c
     )
 
-    return saved_heat_rate_w
+
+    return (
+        saved_heat_rate_w
+    )
 
 
 # ============================================================
-# 5. ANNUAL THERMAL ENERGY SAVINGS
+# 4. ANNUAL THERMAL ENERGY SAVINGS
 # ============================================================
 
 def calculate_annual_thermal_savings(
+
     saved_heat_rate_w,
-    cooling_hours_per_day,
+
+    equivalent_cooling_hours_per_day,
+
     cooling_days_per_year
 ):
     """
-    Convert the reduced roof heat-transfer rate
-    into annual thermal-energy savings.
+    Convert reduced roof heat gain into
+    annual thermal-energy savings.
 
     Returns:
-        kWh thermal per year
+        kWh thermal per year.
     """
 
     validate_non_negative(
@@ -174,46 +156,86 @@ def calculate_annual_thermal_savings(
         "Saved heat-transfer rate"
     )
 
+
     validate_positive(
-        cooling_hours_per_day,
-        "Cooling hours per day"
+        equivalent_cooling_hours_per_day,
+        "Equivalent cooling hours per day"
     )
+
 
     validate_positive(
         cooling_days_per_year,
         "Cooling days per year"
     )
 
+
+    if (
+        equivalent_cooling_hours_per_day
+        > 24
+    ):
+
+        raise ValueError(
+            "Cooling hours per day "
+            "cannot exceed 24."
+        )
+
+
+    if (
+        cooling_days_per_year
+        > 366
+    ):
+
+        raise ValueError(
+            "Cooling days per year "
+            "cannot exceed 366."
+        )
+
+
     annual_cooling_hours = (
-        cooling_hours_per_day
+
+        equivalent_cooling_hours_per_day
+
         * cooling_days_per_year
     )
 
+
     thermal_saving_kwh = (
+
         saved_heat_rate_w
+
         * annual_cooling_hours
+
         / 1000
     )
 
-    return thermal_saving_kwh
+
+    return (
+        thermal_saving_kwh
+    )
 
 
 # ============================================================
-# 6. ELECTRICITY SAVINGS
+# 5. ELECTRICAL ENERGY SAVINGS
 # ============================================================
 
 def calculate_electricity_savings(
+
     thermal_saving_kwh,
-    cop
+
+    hvac_cop
 ):
     """
-    Convert thermal-energy savings into electrical-energy savings.
+    Convert thermal-energy savings into
+    electrical-energy savings.
 
     Formula:
-        Electricity Saved = Thermal Saving / COP
+
+        Electrical Saving
+        =
+        Thermal Saving / COP
 
     Returns:
-        kWh electricity saved per year
+        kWh electricity saved per year.
     """
 
     validate_non_negative(
@@ -221,31 +243,49 @@ def calculate_electricity_savings(
         "Thermal-energy saving"
     )
 
+
     validate_positive(
-        cop,
+        hvac_cop,
         "HVAC COP"
     )
 
+
     electricity_saved_kwh = (
-        thermal_saving_kwh / cop
+
+        thermal_saving_kwh
+
+        / hvac_cop
     )
 
-    return electricity_saved_kwh
+
+    return (
+        electricity_saved_kwh
+    )
 
 
 # ============================================================
-# 7. FINANCIAL SAVINGS
+# 6. FINANCIAL SAVINGS
 # ============================================================
 
 def calculate_financial_savings(
+
     electricity_saved_kwh,
+
     electricity_tariff_sar_per_kwh
 ):
     """
     Calculate annual electricity-cost savings.
 
+    Formula:
+
+        SAR saved/year
+        =
+        kWh saved/year
+        ×
+        electricity tariff
+
     Returns:
-        SAR saved per year
+        SAR per year.
     """
 
     validate_non_negative(
@@ -253,31 +293,41 @@ def calculate_financial_savings(
         "Electricity saving"
     )
 
+
     validate_non_negative(
         electricity_tariff_sar_per_kwh,
         "Electricity tariff"
     )
 
+
     annual_saving_sar = (
+
         electricity_saved_kwh
+
         * electricity_tariff_sar_per_kwh
     )
 
-    return annual_saving_sar
+
+    return (
+        annual_saving_sar
+    )
 
 
 # ============================================================
-# 8. COATING COST
+# 7. PDRC COATING COST
 # ============================================================
 
 def calculate_coating_cost(
+
     roof_area_m2,
+
     coating_cost_sar_per_m2
 ):
     """
-    Calculate the estimated total PDRC coating cost.
+    Calculate total PDRC coating cost.
 
-    The price per square metre should normally come
+    During final integration,
+    coating_cost_sar_per_m2 should come
     from materials.py.
     """
 
@@ -286,35 +336,49 @@ def calculate_coating_cost(
         "Roof area"
     )
 
+
     validate_non_negative(
         coating_cost_sar_per_m2,
         "Coating cost per m2"
     )
 
+
     total_cost_sar = (
+
         roof_area_m2
+
         * coating_cost_sar_per_m2
     )
 
-    return total_cost_sar
+
+    return (
+        total_cost_sar
+    )
 
 
 # ============================================================
-# 9. PAYBACK PERIOD
+# 8. SIMPLE PAYBACK PERIOD
 # ============================================================
 
 def calculate_payback_period(
+
     total_coating_cost_sar,
+
     annual_saving_sar
 ):
     """
-    Calculate the simple payback period.
+    Calculate simple payback period.
 
     Formula:
-        Payback = Initial Cost / Annual Savings
+
+        Payback
+        =
+        Initial PDRC cost
+        /
+        Annual financial saving
 
     Returns:
-        Payback period in years
+        Years.
     """
 
     validate_non_negative(
@@ -322,100 +386,168 @@ def calculate_payback_period(
         "Total coating cost"
     )
 
+
     if annual_saving_sar <= 0:
+
         return None
 
+
     return (
+
         total_coating_cost_sar
+
         / annual_saving_sar
     )
 
 
 # ============================================================
-# 10. COMPLETE SAVINGS CALCULATION
+# 9. COMPLETE SAVINGS CALCULATION
 # ============================================================
 
 def calculate_savings(
+
     city,
+
     roof_area_m2,
-    roof_temperature_reduction_c,
+
+    roof_surface_temperature_reduction_c,
+
     roof_u_value_w_m2k,
-    cooling_hours_per_day,
+
+    equivalent_cooling_hours_per_day,
+
     cooling_days_per_year,
-    cop,
+
+    hvac_cop,
+
     electricity_tariff_sar_per_kwh,
+
     coating_cost_sar_per_m2,
+
     material_name="PDRC Material"
 ):
     """
-    Run the complete thermal, energy, and financial calculation.
+    Run the complete energy and financial
+    savings calculation.
 
-    roof_temperature_reduction_c should ideally represent:
+    IMPORTANT:
 
-        Conventional roof temperature
-        minus
-        PDRC roof temperature
+    roof_surface_temperature_reduction_c
+    represents:
 
-    rather than only the sub-ambient temperature difference.
+        T_conventional_roof
+        -
+        T_PDRC_roof
+
+    This is different from:
+
+        T_ambient
+        -
+        T_PDRC_roof
+
+    used as sub-ambient Delta T
+    in thermal_engine.py.
     """
 
-    # Reduced roof heat-transfer rate
+
+    # --------------------------------------------------------
+    # Reduced roof heat transfer
+    # --------------------------------------------------------
+
     saved_heat_rate_w = (
+
         calculate_saved_heat_rate(
+
             roof_area_m2,
-            roof_temperature_reduction_c,
+
+            roof_surface_temperature_reduction_c,
+
             roof_u_value_w_m2k
         )
     )
 
 
+    # --------------------------------------------------------
     # Annual thermal-energy saving
+    # --------------------------------------------------------
+
     thermal_energy_saved_kwh = (
+
         calculate_annual_thermal_savings(
+
             saved_heat_rate_w,
-            cooling_hours_per_day,
+
+            equivalent_cooling_hours_per_day,
+
             cooling_days_per_year
         )
     )
 
 
+    # --------------------------------------------------------
     # Electrical-energy saving
+    # --------------------------------------------------------
+
     electricity_saved_kwh = (
+
         calculate_electricity_savings(
+
             thermal_energy_saved_kwh,
-            cop
+
+            hvac_cop
         )
     )
 
 
+    # --------------------------------------------------------
     # Annual financial saving
+    # --------------------------------------------------------
+
     annual_saving_sar = (
+
         calculate_financial_savings(
+
             electricity_saved_kwh,
+
             electricity_tariff_sar_per_kwh
         )
     )
 
 
-    # PDRC coating cost
+    # --------------------------------------------------------
+    # Initial coating cost
+    # --------------------------------------------------------
+
     coating_cost_sar = (
+
         calculate_coating_cost(
+
             roof_area_m2,
+
             coating_cost_sar_per_m2
         )
     )
 
 
-    # Simple payback period
+    # --------------------------------------------------------
+    # Simple payback
+    # --------------------------------------------------------
+
     payback_years = (
+
         calculate_payback_period(
+
             coating_cost_sar,
+
             annual_saving_sar
         )
     )
 
 
-    # Return all results in one dictionary
+    # --------------------------------------------------------
+    # Output dictionary
+    # --------------------------------------------------------
+
     return {
 
         "city":
@@ -425,16 +557,22 @@ def calculate_savings(
             material_name,
 
         "roof_area_m2":
-            round(roof_area_m2, 2),
-
-        "roof_temperature_reduction_c":
             round(
-                roof_temperature_reduction_c,
+                roof_area_m2,
+                2
+            ),
+
+        "roof_surface_temperature_reduction_c":
+            round(
+                roof_surface_temperature_reduction_c,
                 2
             ),
 
         "saved_heat_rate_w":
-            round(saved_heat_rate_w, 2),
+            round(
+                saved_heat_rate_w,
+                2
+            ),
 
         "thermal_energy_saved_kwh_year":
             round(
@@ -462,50 +600,74 @@ def calculate_savings(
 
         "payback_years":
             (
-                round(payback_years, 2)
-                if payback_years is not None
+                round(
+                    payback_years,
+                    2
+                )
+
+                if payback_years
+                is not None
+
                 else None
             )
     }
 
 
 # ============================================================
-# 11. DISPLAY RESULT
+# 10. DISPLAY TABLE 2
 # ============================================================
 
-def display_savings_report(results):
+def display_savings_report(
+    results
+):
     """
-    Display the calculation results in a clear format.
+    Display the main outputs required
+    for Table 2 in the report.
     """
 
     print("\n")
-    print("=" * 60)
 
     print(
-        "PDRC ENERGY AND FINANCIAL SAVINGS REPORT"
-    )
-
-    print("=" * 60)
-
-    print(
-        f"City: {results['city']}"
+        "=" * 68
     )
 
     print(
-        f"Material: {results['material']}"
+        "PDRC ENERGY AND FINANCIAL SAVINGS - TABLE 2"
     )
+
+    print(
+        "=" * 68
+    )
+
+
+    print(
+        f"City: "
+        f"{results['city']}"
+    )
+
+
+    print(
+        f"Material: "
+        f"{results['material']}"
+    )
+
 
     print(
         f"Roof Area: "
         f"{results['roof_area_m2']:.2f} m2"
     )
 
+
     print(
-        f"Roof Temperature Reduction: "
-        f"{results['roof_temperature_reduction_c']:.2f} °C"
+        f"Roof Surface Temperature Reduction: "
+        f"{results['roof_surface_temperature_reduction_c']:.2f} °C"
     )
 
-    print("-" * 60)
+
+    print(
+        "-" * 68
+    )
+
 
     print(
         f"Electricity Saved: "
@@ -513,30 +675,44 @@ def display_savings_report(results):
         f"kWh/year"
     )
 
+
     print(
         f"Annual Financial Saving: "
-        f"{results['annual_saving_sar']:,.2f} SAR/year"
+        f"{results['annual_saving_sar']:,.2f} "
+        f"SAR/year"
     )
+
 
     print(
         f"Estimated Coating Cost: "
-        f"{results['coating_cost_sar']:,.2f} SAR"
+        f"{results['coating_cost_sar']:,.2f} "
+        f"SAR"
     )
 
-    if results["payback_years"] is None:
+
+    if (
+        results["payback_years"]
+        is None
+    ):
 
         print(
-            "Payback Period: Not available"
+            "Payback Period: "
+            "Not available"
         )
 
     else:
 
         print(
             f"Payback Period: "
-            f"{results['payback_years']:.2f} years"
+            f"{results['payback_years']:.2f} "
+            f"years"
         )
 
-    print("=" * 60)
+
+    print(
+        "=" * 68
+    )
+
 
     print(
         "Note: Results are engineering estimates "
@@ -545,42 +721,50 @@ def display_savings_report(results):
 
 
 # ============================================================
-# 12. EXAMPLE PRELIMINARY RUN
+# 11. PRELIMINARY EXAMPLE
 # ============================================================
 
 if __name__ == "__main__":
 
     # --------------------------------------------------------
-    # Example values only.
+    # IMPORTANT:
     #
-    # Final values should later come from:
+    # The following values are preliminary examples.
     #
-    # thermal_engine.py -> roof temperature reduction
-    # materials.py      -> coating cost
-    # GUI               -> roof area / building information
+    # They must NOT be treated as final project results
+    # until the required physical and economic assumptions
+    # are validated.
+    #
+    # The coating cost of 400 SAR/m2 corresponds to the
+    # current central preliminary benchmark in materials.py.
     # --------------------------------------------------------
 
-    example_results = calculate_savings(
+    example_results = (
 
-        city="Riyadh",
+        calculate_savings(
 
-        roof_area_m2=100,
+            city="Riyadh",
 
-        roof_temperature_reduction_c=6.0,
+            roof_area_m2=100,
 
-        roof_u_value_w_m2k=0.50,
+            roof_surface_temperature_reduction_c=6.0,
 
-        cooling_hours_per_day=10,
+            roof_u_value_w_m2k=0.50,
 
-        cooling_days_per_year=300,
+            equivalent_cooling_hours_per_day=10,
 
-        cop=3.5,
+            cooling_days_per_year=300,
 
-        electricity_tariff_sar_per_kwh=0.21,
+            hvac_cop=3.5,
 
-        coating_cost_sar_per_m2=400,
+            electricity_tariff_sar_per_kwh=0.21,
 
-        material_name="SiO2/HfO2/Ag Multilayer"
+            coating_cost_sar_per_m2=400,
+
+            material_name=(
+                "SiO2/HfO2/Ag Multilayer"
+            )
+        )
     )
 
 
