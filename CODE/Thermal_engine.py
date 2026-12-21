@@ -22,6 +22,7 @@ PDRC_STRUCTURE = {
     "polarization": "p",
 }
 
+
 print("Initializing WPTherml optical simulation engine...")
 tmm_sim = TmmDriver(PDRC_STRUCTURE)  # Build optical model once
 print("Optical spectra generated successfully!\n")
